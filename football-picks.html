@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Football Picks League</title>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    :root{
+      --bg:#111827;--surface:#1f2937;--card:#374151;--border:#4b5563;
+      --accent:#f97316;--green:#22c55e;--red:#ef4444;--yellow:#eab308;
+      --orange:#fb923c;--text:#f9fafb;--muted:#9ca3af;--dim:#6b7280;
+    }
+    body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+
+    /* HEADER */
+    header{background:var(--surface);border-bottom:1px solid var(--border);padding:0 1.25rem;display:flex;align-items:center;justify-content:space-between;height:58px;position:sticky;top:0;z-index:100}
+    .logo{font-size:1.15rem;font-weight:700;white-space:nowrap}.logo span{color:var(--accent)}
+    .header-right{display:flex;align-items:center;gap:0.625rem;flex-wrap:wrap}
+    #identity-badge{font-size:0.78rem;color:var(--muted);white-space:nowrap}
+    nav{display:flex;gap:3px}
+    .nav-btn{padding:0.4rem 0.875rem;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--muted);font-size:0.85rem;font-weight:500;cursor:pointer;transition:all .15s}
+    .nav-btn:hover{color:var(--text);background:var(--card)}
+    .nav-btn.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+    /* LAYOUT */
+    .container{max-width:1280px;margin:0 auto;padding:1.25rem 1rem}
+    .hidden{display:none!important}
+
+    /* CARDS */
+    .card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:1.25rem;margin-bottom:1rem}
+    .card-title{font-size:0.95rem;font-weight:600;margin-bottom:1rem}
+
+    /* FORMS */
+    input,select{background:var(--card);border:1px solid var(--border);color:var(--text);padding:.4rem .6rem;border-radius:6px;width:100%;font-size:.85rem;outline:none;transition:border-color .15s}
+    input:focus,select:focus{border-color:var(--accent)}
+    input::placeholder{color:var(--dim)}
+    input:disabled,select:disabled{opacity:.55;cursor:not-allowed}
+    input[type=number]{-moz-appearance:textfield}
+    input[type=number]::-webkit-inner-spin-button{opacity:.4}
+    select option{background:var(--card)}
+    label.field-label{display:block;font-size:.68rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px}
+
+    .btn{padding:.45rem 1.1rem;border:none;border-radius:6px;cursor:pointer;font-size:.85rem;font-weight:600;transition:opacity .15s}
+    .btn:hover{opacity:.85}.btn:disabled{opacity:.4;cursor:not-allowed}
+    .btn-accent{background:var(--accent);color:#fff}
+    .btn-green{background:var(--green);color:#fff}
+    .btn-ghost{background:var(--card);border:1px solid var(--border);color:var(--text)}
+    .btn-sm{padding:.3rem .7rem;font-size:.78rem}
+
+    /* IDENTITY MODAL */
+    .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;z-index:500}
+    .modal{background:var(--surface);border:1px solid var(--border);border-radius:12px;width:90%;max-width:640px;max-height:85vh;display:flex;flex-direction:column}
+    .modal-sm{max-width:460px}
+    .modal-header{padding:1rem 1.25rem;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:flex-start}
+    .modal-header h2{font-size:1rem;font-weight:700}
+    .modal-body{padding:1rem 1.25rem;overflow-y:auto;flex:1}
+    .modal-footer{padding:.875rem 1.25rem;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:.5rem}
+    .modal-close{background:none;border:none;color:var(--muted);font-size:1.2rem;cursor:pointer;line-height:1}
+    .modal-close:hover{color:var(--text)}
+
+    .identity-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:.625rem}
+    .identity-btn{background:var(--card);border:2px solid var(--border);border-radius:10px;padding:.875rem .5rem;cursor:pointer;transition:all .15s;display:flex;flex-direction:column;align-items:center;gap:.5rem;color:var(--text)}
+    .identity-btn:hover{border-color:var(--accent);background:rgba(249,115,22,.1)}
+    .identity-avatar{width:40px;height:40px;border-radius:50%;background:var(--accent);color:#fff;font-size:1rem;font-weight:700;display:flex;align-items:center;justify-content:center}
+    .identity-name{font-size:.78rem;font-weight:600;text-align:center;word-break:break-word}
+    .switch-btn{background:none;border:1px solid var(--border);color:var(--muted);border-radius:4px;padding:1px 7px;font-size:.7rem;cursor:pointer;margin-left:5px}
+    .switch-btn:hover{color:var(--text)}
+
+    /* SETUP */
+    .players-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:.75rem}
+    .save-toast{color:var(--green);font-size:.78rem;font-weight:600;margin-left:.75rem}
+
+    /* FIREBASE NOTICE */
+    .firebase-notice{border-color:var(--accent)!important;background:rgba(249,115,22,.05)!important}
+    .firebase-notice code{background:rgba(255,255,255,.08);padding:1px 5px;border-radius:3px;font-family:monospace;font-size:.85em}
+    .db-chip{display:inline-flex;align-items:center;gap:4px;font-size:.72rem;padding:2px 8px;border-radius:999px;border:1px solid}
+    .db-chip.local{border-color:var(--yellow);color:var(--yellow)}
+    .db-chip.live{border-color:var(--green);color:var(--green)}
+
+    /* PICKS */
+    .week-controls{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap}
+    .week-display{font-size:1.05rem;font-weight:700;min-width:76px;text-align:center}
+    .picks-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:.875rem}
+    .player-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden;transition:border-color .2s}
+    .player-card.my-card{border-color:var(--accent)}
+    .player-card-header{background:var(--card);padding:.55rem 1rem;font-weight:700;font-size:.875rem;display:flex;justify-content:space-between;align-items:center}
+    .me-tag{background:var(--accent);color:#fff;font-size:.62rem;font-weight:700;padding:1px 5px;border-radius:3px;margin-left:5px;vertical-align:middle}
+    .player-week-score{font-size:.72rem;font-weight:600;padding:2px 7px;border-radius:999px;background:var(--bg)}
+    .pick-item{padding:.8rem 1rem;border-top:1px solid var(--border);transition:background .2s}
+    .pick-item.result-win{background:rgba(34,197,94,.08);border-left:3px solid var(--green)}
+    .pick-item.result-loss{background:rgba(239,68,68,.08);border-left:3px solid var(--red)}
+    .pick-item.result-push{background:rgba(234,179,8,.08);border-left:3px solid var(--yellow)}
+    .pick-item.pick-readonly{opacity:.72}
+    .readonly-tag{font-size:.66rem;color:var(--dim);margin-bottom:.35rem}
+    .pick-num{font-size:.66rem;font-weight:700;text-transform:uppercase;color:var(--dim);letter-spacing:.05em;margin-bottom:.45rem}
+    .pick-fields{display:grid;grid-template-columns:1fr 1fr;gap:.45rem;margin-bottom:.5rem}
+    .pick-fields .span2{grid-column:1/-1}
+    .result-row{display:flex;gap:3px;align-items:center}
+    .result-label{font-size:.66rem;color:var(--dim);font-weight:600;text-transform:uppercase;letter-spacing:.05em;margin-right:3px}
+    .res-btn{flex:1;padding:.28rem 0;border:1px solid var(--border);border-radius:5px;background:var(--card);color:var(--muted);font-size:.73rem;font-weight:700;cursor:pointer;transition:all .15s;text-align:center}
+    .res-btn:hover{opacity:.8}
+    .res-btn.active-win{background:var(--green);color:#fff;border-color:var(--green)}
+    .res-btn.active-loss{background:var(--red);color:#fff;border-color:var(--red)}
+    .res-btn.active-push{background:var(--yellow);color:#111;border-color:var(--yellow)}
+    .res-btn.active-tbd{background:var(--dim);color:#fff;border-color:var(--dim)}
+
+    /* SCORE PANEL */
+    .score-panel-header{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap}
+    .score-panel-actions{display:flex;gap:.4rem;flex-wrap:wrap}
+    .score-rows{margin-top:.875rem;display:flex;flex-direction:column;gap:.5rem}
+    .score-row{display:flex;align-items:center;gap:.875rem;background:var(--card);border-radius:8px;padding:.55rem .875rem;flex-wrap:wrap}
+    .score-game-label{font-size:.83rem;font-weight:600;flex:1;min-width:100px}
+    .score-inputs{display:flex;align-items:flex-end;gap:.45rem}
+    .score-inputs input[type=number]{width:66px;text-align:center;font-weight:700;font-size:.95rem}
+    .score-sep{color:var(--muted);font-weight:700;padding-bottom:.4rem;font-size:.82rem}
+    .fetch-status{margin-top:.75rem;font-size:.8rem;padding:.45rem .875rem;border-radius:6px}
+    .fetch-status.info{background:rgba(59,130,246,.15);color:#93c5fd}
+    .fetch-status.success{background:rgba(34,197,94,.15);color:#86efac}
+    .fetch-status.error{background:rgba(239,68,68,.15);color:#fca5a5}
+    .fetch-status.warn{background:rgba(234,179,8,.15);color:#fde68a}
+    .no-games-hint{color:var(--dim);font-size:.8rem;font-style:italic;margin-top:.5rem}
+
+    /* GRADE MODAL */
+    .grade-item{display:flex;align-items:flex-start;gap:.7rem;padding:.6rem 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:.83rem}
+    .grade-item:last-child{border-bottom:none}
+    .grade-icon{font-size:.95rem;flex-shrink:0;margin-top:1px}
+    .grade-player{font-weight:700;color:var(--muted);font-size:.72rem;text-transform:uppercase}
+    .grade-pick-text{color:var(--text)}
+    .grade-calc{color:var(--dim);font-size:.75rem;margin-top:2px}
+    .badge{display:inline-block;padding:1px 6px;border-radius:4px;font-size:.7rem;font-weight:700;margin-left:5px}
+    .badge-win{background:rgba(34,197,94,.2);color:var(--green)}
+    .badge-loss{background:rgba(239,68,68,.2);color:var(--red)}
+    .badge-push{background:rgba(234,179,8,.2);color:var(--yellow)}
+    .badge-skip{background:rgba(251,146,60,.2);color:var(--orange)}
+
+    /* STANDINGS */
+    .standings-table{width:100%;border-collapse:collapse;font-size:.85rem}
+    .standings-table th{text-align:left;padding:.55rem .875rem;background:var(--card);color:var(--muted);font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+    .standings-table th:first-child{border-radius:6px 0 0 6px}.standings-table th:last-child{border-radius:0 6px 6px 0}
+    .standings-table td{padding:.65rem .875rem;border-bottom:1px solid rgba(255,255,255,.04)}
+    .standings-table tr:last-child td{border-bottom:none}
+    .standings-table tr:hover td{background:rgba(255,255,255,.02)}
+    .rank-badge{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;font-weight:700;font-size:.78rem}
+    .rank-1{background:#FFD700;color:#111}.rank-2{background:#C0C0C0;color:#111}.rank-3{background:#CD7F32;color:#fff}.rank-n{background:var(--card);color:var(--muted)}
+    .pct-bar-wrap{display:flex;align-items:center;gap:.5rem}
+    .pct-bar{flex:1;height:5px;background:var(--card);border-radius:999px;overflow:hidden}
+    .pct-fill{height:100%;border-radius:999px;background:var(--accent)}
+    .pct-text{font-size:.72rem;color:var(--muted);min-width:36px;text-align:right}
+    .pill{display:inline-block;padding:1px 7px;border-radius:999px;font-size:.7rem;font-weight:700}
+    .pill-green{background:rgba(34,197,94,.15);color:var(--green)}
+    .pill-red{background:rgba(239,68,68,.15);color:var(--red)}
+    .pill-yellow{background:rgba(234,179,8,.15);color:var(--yellow)}
+    .recent-res{display:flex;gap:2px}
+    .dot{width:15px;height:15px;border-radius:3px;font-size:.58rem;font-weight:700;display:flex;align-items:center;justify-content:center}
+    .dot-w{background:var(--green);color:#fff}.dot-l{background:var(--red);color:#fff}.dot-p{background:var(--yellow);color:#111}.dot-empty{background:var(--card);color:var(--dim)}
+    .weekly-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:.875rem}
+    .weekly-card{background:var(--card);border:1px solid var(--border);border-radius:8px;overflow:hidden}
+    .weekly-card-title{padding:.45rem .875rem;font-weight:700;font-size:.83rem;background:rgba(0,0,0,.2)}
+    .mini-row{display:flex;justify-content:space-between;align-items:center;padding:.38rem .875rem;border-top:1px solid rgba(255,255,255,.04);font-size:.78rem}
+    .mini-scores{display:flex;gap:5px}
+
+    /* CONNECTING */
+    .connecting{text-align:center;padding:3rem 1rem;color:var(--muted)}
+    .connecting-spinner{font-size:2rem;margin-bottom:.75rem;animation:spin 1.5s linear infinite;display:inline-block}
+    @keyframes spin{to{transform:rotate(360deg)}}
+
+    @media(max-width:600px){
+      header{padding:0 .75rem}
+      .nav-btn{padding:.35rem .6rem;font-size:.78rem}
+      .identity-grid{grid-template-columns:repeat(2,1fr)}
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══ IDENTITY MODAL ══ -->
+<div id="identity-modal" class="modal-overlay hidden">
+  <div class="modal modal-sm">
+    <div class="modal-header" style="border-bottom:none;padding-bottom:.5rem">
+      <div>
+        <div style="font-size:1.75rem;margin-bottom:.2rem">👋</div>
+        <h2 style="font-size:1.1rem">Who are you?</h2>
+        <p style="color:var(--muted);font-size:.82rem;margin-top:.2rem">Select your name to enter your picks.</p>
+      </div>
+    </div>
+    <div class="modal-body">
+      <div class="identity-grid" id="identity-grid"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ AUTO-GRADE MODAL ══ -->
+<div id="grade-modal" class="modal-overlay hidden">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>⚡ Auto-Grade Preview</h2>
+      <button class="modal-close" onclick="closeGradeModal()">✕</button>
+    </div>
+    <div class="modal-body" id="grade-preview"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeGradeModal()">Cancel</button>
+      <button class="btn btn-green" onclick="applyGrades()">Apply All Results</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ HEADER ══ -->
+<header>
+  <div class="logo">🏈 <span>Football</span> Picks</div>
+  <div class="header-right">
+    <div id="identity-badge"></div>
+    <nav>
+      <button class="nav-btn active" onclick="showTab('setup')">Setup</button>
+      <button class="nav-btn" onclick="showTab('picks')">Picks</button>
+      <button class="nav-btn" onclick="showTab('leaderboard')">Standings</button>
+    </nav>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- Connecting spinner -->
+  <div id="connecting" class="connecting hidden">
+    <div class="connecting-spinner">🔄</div>
+    <div>Connecting to shared database…</div>
+  </div>
+
+  <!-- Main app -->
+  <div id="main-app" class="hidden">
+
+    <!-- ══ SETUP TAB ══ -->
+    <div id="tab-setup">
+
+      <!-- Firebase not-configured instructions -->
+      <div id="firebase-notice" class="card firebase-notice hidden">
+        <div style="display:flex;align-items:center;gap:.625rem;margin-bottom:.875rem">
+          <div class="card-title" style="margin:0;color:var(--accent)">⚡ Connect Firebase to share with friends</div>
+        </div>
+        <p style="color:var(--muted);font-size:.83rem;line-height:1.7;margin-bottom:.875rem">
+          Currently running in <strong>local-only mode</strong> — picks are saved on this device only.
+          Set up a free Firebase database to give everyone a shared live URL (takes ~10 min):
+        </p>
+        <ol style="color:var(--muted);font-size:.83rem;line-height:2.1;padding-left:1.4rem">
+          <li>Go to <strong>console.firebase.google.com</strong> → create a free project.</li>
+          <li>Click <strong>Build → Realtime Database → Create database</strong>. Choose <em>test mode</em> (allows public read/write).</li>
+          <li>Go to <strong>Project Settings (⚙) → Your apps → Add app → Web</strong>. Register and copy the <code>firebaseConfig</code> object.</li>
+          <li>Open <code>football-picks.html</code> in any text editor. Find <code>FIREBASE_CONFIG</code> near the top of the <code>&lt;script&gt;</code> and replace each <code>"REPLACE_ME"</code> with your values.</li>
+          <li>Host on <strong>GitHub Pages</strong> (free): create a repo, upload the file, enable Pages in repo Settings → share the <code>username.github.io/repo</code> URL.</li>
+        </ol>
+        <p style="color:var(--dim);font-size:.75rem;margin-top:.75rem">Everything works in local mode — connect Firebase when you're ready to share.</p>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;flex-wrap:wrap;gap:.5rem">
+          <div class="card-title" style="margin:0">Player Names</div>
+          <div id="db-chip"></div>
+        </div>
+        <div class="players-grid" id="players-grid"></div>
+        <div style="margin-top:1rem;display:flex;align-items:center">
+          <button class="btn btn-accent" onclick="savePlayers()">Save Names</button>
+          <span id="save-toast" class="save-toast hidden">✓ Saved!</span>
+        </div>
+        <p style="margin-top:.75rem;font-size:.75rem;color:var(--dim)">When connected to Firebase, name changes sync instantly for all players.</p>
+      </div>
+
+      <div class="card" style="color:var(--muted);font-size:.83rem;line-height:1.75">
+        <div class="card-title">How it works</div>
+        <ol style="padding-left:1.25rem">
+          <li>Set player names, connect Firebase, host on GitHub Pages, and share the URL.</li>
+          <li>Each player opens the URL, taps their name, and enters their 2 picks each week.</li>
+          <li>After games finish, use <strong>Fetch NFL / CFB Scores</strong> (or enter scores manually), then click <strong>Auto-Grade All</strong>.</li>
+          <li>Check <strong>Standings</strong> for the season leaderboard — updates live for everyone.</li>
+        </ol>
+        <p style="margin-top:.75rem;font-size:.75rem;color:var(--dim)">
+          Pick formats — Spread: <code style="background:rgba(255,255,255,.08);padding:1px 4px;border-radius:3px">KC -3.5</code> or <code style="background:rgba(255,255,255,.08);padding:1px 4px;border-radius:3px">Bills +7</code> &nbsp;·&nbsp;
+          O/U: <code style="background:rgba(255,255,255,.08);padding:1px 4px;border-radius:3px">OVER 47.5</code> or <code style="background:rgba(255,255,255,.08);padding:1px 4px;border-radius:3px">UNDER 52</code> &nbsp;·&nbsp;
+          Game: <code style="background:rgba(255,255,255,.08);padding:1px 4px;border-radius:3px">KC @ LAR</code> (away @ home)
+        </p>
+      </div>
+    </div>
+
+    <!-- ══ PICKS TAB ══ -->
+    <div id="tab-picks" class="hidden">
+      <div class="card" style="padding:.875rem 1.25rem">
+        <div class="week-controls">
+          <button class="btn btn-ghost" onclick="changeWeek(-1)">&#8592; Prev</button>
+          <span class="week-display" id="week-display">Week 1</span>
+          <button class="btn btn-ghost" onclick="changeWeek(1)">Next &#8594;</button>
+          <span style="margin-left:auto;font-size:.78rem;color:var(--muted)" id="week-summary"></span>
+        </div>
+      </div>
+
+      <!-- Score + Auto-Grade -->
+      <div class="card">
+        <div class="score-panel-header">
+          <div style="font-weight:700;font-size:.92rem">📊 Game Scores &amp; Auto-Grade</div>
+          <div class="score-panel-actions">
+            <button class="btn btn-ghost btn-sm" id="btn-nfl" onclick="fetchESPN('nfl')">⬇ Fetch NFL</button>
+            <button class="btn btn-ghost btn-sm" id="btn-cfb" onclick="fetchESPN('cfb')">⬇ Fetch CFB</button>
+            <button class="btn btn-accent btn-sm" onclick="autoGrade()">⚡ Auto-Grade All</button>
+          </div>
+        </div>
+        <div class="score-rows" id="score-rows"></div>
+        <div id="fetch-status" class="hidden"></div>
+      </div>
+
+      <div class="picks-grid" id="picks-grid"></div>
+    </div>
+
+    <!-- ══ STANDINGS TAB ══ -->
+    <div id="tab-leaderboard" class="hidden">
+      <div class="card">
+        <div class="card-title">Season Standings</div>
+        <div style="overflow-x:auto">
+          <table class="standings-table">
+            <thead><tr><th>#</th><th>Player</th><th>W</th><th>L</th><th>Push</th><th>Win %</th><th>Last 5</th></tr></thead>
+            <tbody id="standings-body"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Weekly Results</div>
+        <div class="weekly-grid" id="weekly-breakdown"></div>
+        <p id="no-weeks-msg" class="hidden" style="color:var(--muted);font-size:.83rem">No picks recorded yet.</p>
+      </div>
+    </div>
+
+  </div><!-- /main-app -->
+</div><!-- /container -->
+
+<script>
+// ════════════════════════════════════════════════════════
+// ▶ FIREBASE CONFIG — paste your values here
+// ════════════════════════════════════════════════════════
+const FIREBASE_CONFIG = {
+  apiKey:            "AIzaSyBSeSQ87VYJvz2_OMM94qsZIKMZuOgRErs",
+  authDomain:        "clt-picks.firebaseapp.com",
+  databaseURL:       "https://clt-picks-default-rtdb.firebaseio.com",
+  projectId:         "clt-picks",
+  storageBucket:     "clt-picks.firebasestorage.app",
+  messagingSenderId: "135604408811",
+  appId:             "1:135604408811:web:fb2097b1857cac7ae689ae"
+};
+
+// ════════════════════════════════════════════════════════
+// CONSTANTS
+// ════════════════════════════════════════════════════════
+const PC = 8;   // players count
+const PPC = 2;  // picks per player
+
+// ════════════════════════════════════════════════════════
+// STATE
+// ════════════════════════════════════════════════════════
+let state = {
+  players: Array.from({length: PC}, (_, i) => `Player ${i + 1}`),
+  currentWeek: 1,
+  weeks: {},
+  scores: {}
+};
+let db = null;
+let useFirebase = false;
+let myPlayerIndex = -1;
+let currentTab = 'setup';
+let pendingGrades = [];
+let fbReady = false;
+
+// ════════════════════════════════════════════════════════
+// BOOT
+// ════════════════════════════════════════════════════════
+function boot() {
+  useFirebase = FIREBASE_CONFIG.apiKey !== 'REPLACE_ME';
+  if (useFirebase) {
+    show('connecting');
+    try {
+      firebase.initializeApp(FIREBASE_CONFIG);
+      db = firebase.database();
+      listenFirebase();
+      document.getElementById('db-chip').innerHTML = '<span class="db-chip live">🟢 Live — shared database</span>';
+    } catch(e) {
+      console.error(e);
+      fallback('Firebase error: ' + e.message);
+    }
+    setTimeout(() => { if (!fbReady) fallback('Firebase timed out — running locally.'); }, 6000);
+  } else {
+    loadLocal();
+    hide('connecting');
+    show('main-app');
+    show('firebase-notice');
+    document.getElementById('db-chip').innerHTML = '<span class="db-chip local">⚠ Local only</span>';
+    resolveIdentity();
+    renderSetup();
+  }
+}
+
+function fallback(msg) {
+  console.warn(msg);
+  if (!fbReady) { loadLocal(); hide('connecting'); show('main-app'); resolveIdentity(); renderSetup(); }
+}
+
+function loadLocal() {
+  try { const s = localStorage.getItem('fpLeague_v3'); if (s) state = JSON.parse(s); } catch(e) {}
+}
+function saveLocal() {
+  localStorage.setItem('fpLeague_v3', JSON.stringify(state));
+}
+
+// ════════════════════════════════════════════════════════
+// FIREBASE LISTENERS
+// ════════════════════════════════════════════════════════
+function listenFirebase() {
+  db.ref('players').on('value', snap => {
+    if (snap.val()) state.players = snap.val();
+    if (!fbReady) { fbReady = true; hide('connecting'); show('main-app'); resolveIdentity(); }
+    renderSetup();
+    updateBadge();
+    if (currentTab === 'picks') renderPicks();
+    if (currentTab === 'leaderboard') renderLeaderboard();
+  });
+
+  db.ref('picks').on('value', snap => {
+    state.weeks = parseFbPicks(snap.val());
+    if (currentTab === 'picks') renderPicks();
+    if (currentTab === 'leaderboard') renderLeaderboard();
+  });
+
+  db.ref('scores').on('value', snap => {
+    state.scores = parseFbScores(snap.val());
+    if (currentTab === 'picks') renderScorePanel();
+  });
+}
+
+function parseFbPicks(val) {
+  const r = {};
+  if (!val) return r;
+  Object.entries(val).forEach(([week, wd]) => {
+    r[week] = Array.from({length: PC}, (_, pi) => {
+      const pd = wd[pi] || {};
+      return Array.from({length: PPC}, (_, ki) => pd[ki] || emptyPick());
+    });
+  });
+  return r;
+}
+
+function parseFbScores(val) {
+  const r = {};
+  if (!val) return r;
+  Object.entries(val).forEach(([week, wd]) => {
+    r[week] = {};
+    Object.entries(wd).forEach(([k, v]) => { r[week][dk(k)] = v; });
+  });
+  return r;
+}
+
+// ════════════════════════════════════════════════════════
+// WRITES — Firebase or localStorage
+// ════════════════════════════════════════════════════════
+function wPickField(pi, ki, field, val) {
+  const week = state.currentWeek;
+  if (db) { db.ref(`picks/${week}/${pi}/${ki}/${field}`).set(val || null); return; }
+  ensureWeek(week);
+  state.weeks[week][pi][ki][field] = val;
+  saveLocal();
+}
+
+function wResult(pi, ki, result) {
+  const week = state.currentWeek;
+  if (db) { db.ref(`picks/${week}/${pi}/${ki}/result`).set(result); return; }
+  ensureWeek(week);
+  state.weeks[week][pi][ki].result = result;
+  saveLocal();
+  patchCard(pi);
+  patchSummary();
+}
+
+function wPlayers(players) {
+  if (db) { db.ref('players').set(players); return; }
+  state.players = players;
+  saveLocal();
+}
+
+function wScore(game, side, val) {
+  const week = state.currentWeek, key = ek(game), num = (val === '' || val == null) ? null : +val;
+  if (db) { db.ref(`scores/${week}/${key}/${side}`).set(num); return; }
+  if (!state.scores[week]) state.scores[week] = {};
+  if (!state.scores[week][game]) state.scores[week][game] = {};
+  state.scores[week][game][side] = num;
+  saveLocal();
+}
+
+function wGrades(grades) {
+  const week = state.currentWeek;
+  if (db) {
+    const upd = {};
+    grades.forEach(g => { if (g.result) upd[`picks/${week}/${g.pi}/${g.ki}/result`] = g.result; });
+    if (Object.keys(upd).length) db.ref().update(upd);
+    return;
+  }
+  grades.forEach(g => { if (g.result) { ensureWeek(week); state.weeks[week][g.pi][g.ki].result = g.result; } });
+  saveLocal();
+  renderPicks();
+}
+
+// Key encode/decode (Firebase doesn't allow . # $ [ ] / in keys)
+function ek(s) { return String(s).replace(/\./g,'__d').replace(/#/g,'__h').replace(/\$/g,'__s').replace(/\[/g,'__l').replace(/\]/g,'__r').replace(/\//g,'__f'); }
+function dk(s) { return s.replace(/__d/g,'.').replace(/__h/g,'#').replace(/__s/g,'$').replace(/__l/g,'[').replace(/__r/g,']').replace(/__f/g,'/'); }
+
+// ════════════════════════════════════════════════════════
+// IDENTITY
+// ════════════════════════════════════════════════════════
+function resolveIdentity() {
+  const stored = localStorage.getItem('fpMyIndex');
+  if (stored !== null) {
+    const idx = parseInt(stored);
+    if (idx >= 0 && idx < state.players.length) { myPlayerIndex = idx; updateBadge(); return; }
+  }
+  showIdentityModal();
+}
+
+function showIdentityModal() {
+  document.getElementById('identity-grid').innerHTML = state.players.map((n, i) =>
+    `<button class="identity-btn" onclick="selectMe(${i})">
+      <div class="identity-avatar">${(n[0]||'?').toUpperCase()}</div>
+      <div class="identity-name">${esc(n)}</div>
+    </button>`
+  ).join('');
+  show('identity-modal');
+}
+
+function selectMe(i) {
+  myPlayerIndex = i;
+  localStorage.setItem('fpMyIndex', i);
+  hide('identity-modal');
+  updateBadge();
+  if (currentTab === 'picks') renderPicks();
+}
+
+function switchPlayer() {
+  myPlayerIndex = -1;
+  localStorage.removeItem('fpMyIndex');
+  showIdentityModal();
+}
+
+function updateBadge() {
+  const el = document.getElementById('identity-badge');
+  if (myPlayerIndex >= 0 && state.players[myPlayerIndex]) {
+    el.innerHTML = `Playing as <strong>${esc(state.players[myPlayerIndex])}</strong><button class="switch-btn" onclick="switchPlayer()">Switch</button>`;
+  } else {
+    el.innerHTML = '';
+  }
+}
+
+// ════════════════════════════════════════════════════════
+// TABS
+// ════════════════════════════════════════════════════════
+const TABS = ['setup','picks','leaderboard'];
+function showTab(t) {
+  currentTab = t;
+  TABS.forEach(x => document.getElementById('tab-'+x).classList.add('hidden'));
+  document.getElementById('tab-'+t).classList.remove('hidden');
+  document.querySelectorAll('.nav-btn').forEach((b, i) => b.classList.toggle('active', TABS[i] === t));
+  if (t === 'setup')       renderSetup();
+  if (t === 'picks')       renderPicks();
+  if (t === 'leaderboard') renderLeaderboard();
+}
+
+// ════════════════════════════════════════════════════════
+// SETUP
+// ════════════════════════════════════════════════════════
+function renderSetup() {
+  document.getElementById('players-grid').innerHTML = state.players.map((n, i) =>
+    `<div><label class="field-label">Player ${i+1}</label><input type="text" id="pi-${i}" value="${esc(n)}" placeholder="Enter name"></div>`
+  ).join('');
+}
+
+function savePlayers() {
+  const names = Array.from({length: PC}, (_, i) => (document.getElementById('pi-'+i)||{}).value?.trim() || `Player ${i+1}`);
+  wPlayers(names);
+  if (!db) { state.players = names; updateBadge(); }
+  const t = document.getElementById('save-toast');
+  t.classList.remove('hidden');
+  setTimeout(() => t.classList.add('hidden'), 2000);
+}
+
+// ════════════════════════════════════════════════════════
+// PICKS
+// ════════════════════════════════════════════════════════
+function changeWeek(d) {
+  const n = state.currentWeek + d;
+  if (n < 1) return;
+  state.currentWeek = n;
+  if (!db) saveLocal();
+  renderPicks();
+}
+
+function ensureWeek(week) {
+  if (!state.weeks[week])
+    state.weeks[week] = Array.from({length: PC}, () => Array.from({length: PPC}, emptyPick));
+  while (state.weeks[week].length < PC) state.weeks[week].push(Array.from({length: PPC}, emptyPick));
+  state.weeks[week].forEach(pp => { while(pp.length < PPC) pp.push(emptyPick()); });
+  if (!state.scores[week]) state.scores[week] = {};
+}
+
+function emptyPick() { return {game:'', type:'spread', pick:'', result:'tbd'}; }
+
+function renderPicks() {
+  const week = state.currentWeek;
+  document.getElementById('week-display').textContent = `Week ${week}`;
+  ensureWeek(week);
+  const wd = state.weeks[week];
+
+  let tw=0,tl=0,tp=0;
+  wd.forEach(pp => pp.forEach(p => { if(p.result==='win')tw++; if(p.result==='loss')tl++; if(p.result==='push')tp++; }));
+  const dec = tw+tl+tp, tot = PC*PPC;
+  document.getElementById('week-summary').textContent = dec > 0 ? `${dec}/${tot} picks graded` : '';
+
+  renderScorePanel();
+
+  document.getElementById('picks-grid').innerHTML = state.players.map((name, pi) => {
+    const picks = wd[pi] || Array.from({length:PPC},emptyPick);
+    const isMe = pi === myPlayerIndex;
+    const w=picks.filter(p=>p.result==='win').length, l=picks.filter(p=>p.result==='loss').length, pu=picks.filter(p=>p.result==='push').length;
+    const sc = (w+l+pu) > 0
+      ? `<span style="color:var(--green)">${w}W</span> <span style="color:var(--red)">${l}L</span>${pu>0?` <span style="color:var(--yellow)">${pu}P</span>`:''}`
+      : `<span style="color:var(--dim)">0-0</span>`;
+    return `<div class="player-card${isMe?' my-card':''}">
+      <div class="player-card-header">
+        <span>${esc(name)}${isMe?'<span class="me-tag">You</span>':''}</span>
+        <span class="player-week-score">${sc}</span>
+      </div>
+      ${picks.map((pick, ki) => pickItemHTML(pi, ki, pick, isMe)).join('')}
+    </div>`;
+  }).join('');
+}
+
+function pickItemHTML(pi, ki, pick, isMe) {
+  const rc = pick.result !== 'tbd' ? 'result-'+pick.result : '';
+  const dis = isMe ? '' : 'disabled';
+  const typeOpts = ['spread','ou'].map(v =>
+    `<option value="${v}"${pick.type===v?' selected':''}>${v==='ou'?'Over/Under':'Spread'}</option>`).join('');
+  const ph = pick.type==='ou' ? 'OVER 47.5' : 'Eagles -3';
+  return `<div class="pick-item ${rc}${!isMe?' pick-readonly':''}" id="pick-${pi}_${ki}">
+    ${!isMe?'<div class="readonly-tag">👁 Read only</div>':''}
+    <div class="pick-num">Pick ${ki+1}</div>
+    <div class="pick-fields">
+      <div class="span2"><label class="field-label">Game</label>
+        <input type="text" value="${esc(pick.game)}" placeholder="e.g. KC @ LAR" ${dis}
+          onchange="if(${isMe}){wPickField(${pi},${ki},'game',this.value);renderScorePanel()}"></div>
+      <div><label class="field-label">Type</label>
+        <select ${dis} onchange="if(${isMe})wPickField(${pi},${ki},'type',this.value)">${typeOpts}</select></div>
+      <div><label class="field-label">Pick</label>
+        <input type="text" value="${esc(pick.pick)}" placeholder="${ph}" ${dis}
+          onchange="if(${isMe})wPickField(${pi},${ki},'pick',this.value)"></div>
+    </div>
+    <div class="result-row">
+      <span class="result-label">Result:</span>
+      <button class="res-btn${pick.result==='win'?' active-win':''}"  onclick="setResult(${pi},${ki},'win')">W</button>
+      <button class="res-btn${pick.result==='loss'?' active-loss':''}" onclick="setResult(${pi},${ki},'loss')">L</button>
+      <button class="res-btn${pick.result==='push'?' active-push':''}" onclick="setResult(${pi},${ki},'push')">Push</button>
+      <button class="res-btn${pick.result==='tbd'?' active-tbd':''}"  onclick="setResult(${pi},${ki},'tbd')">TBD</button>
+    </div>
+  </div>`;
+}
+
+function setResult(pi, ki, result) {
+  wResult(pi, ki, result);
+  if (db) return;
+  const el = document.getElementById(`pick-${pi}_${ki}`); if (!el) return;
+  const isMe = pi === myPlayerIndex;
+  el.className = `pick-item${result!=='tbd'?' result-'+result:''}${!isMe?' pick-readonly':''}`;
+  el.querySelectorAll('.res-btn').forEach((b,i) => {
+    b.className = 'res-btn' + (['win','loss','push','tbd'][i]===result?' active-'+['win','loss','push','tbd'][i]:'');
+  });
+  patchCard(pi); patchSummary();
+}
+
+function patchCard(pi) {
+  const week = state.currentWeek, picks = (state.weeks[week]||[])[pi]||[];
+  const w=picks.filter(p=>p.result==='win').length, l=picks.filter(p=>p.result==='loss').length, pu=picks.filter(p=>p.result==='push').length;
+  const cards = document.querySelectorAll('.player-card');
+  if (!cards[pi]) return;
+  const sc = cards[pi].querySelector('.player-week-score');
+  const d=w+l+pu;
+  sc.innerHTML = d>0 ? `<span style="color:var(--green)">${w}W</span> <span style="color:var(--red)">${l}L</span>${pu>0?` <span style="color:var(--yellow)">${pu}P</span>`:''}` : `<span style="color:var(--dim)">0-0</span>`;
+}
+
+function patchSummary() {
+  const wd=state.weeks[state.currentWeek]||[];
+  let tw=0,tl=0,tp=0;
+  wd.forEach(pp=>pp.forEach(p=>{if(p.result==='win')tw++;if(p.result==='loss')tl++;if(p.result==='push')tp++;}));
+  const d=tw+tl+tp, tot=PC*PPC;
+  document.getElementById('week-summary').textContent = d>0?`${d}/${tot} picks graded`:'';
+}
+
+// ════════════════════════════════════════════════════════
+// SCORE PANEL
+// ════════════════════════════════════════════════════════
+function uniqueGames() {
+  const wd=state.weeks[state.currentWeek]; if(!wd) return [];
+  const seen=new Set();
+  wd.forEach(pp=>pp.forEach(p=>{if(p.game.trim())seen.add(p.game.trim());}));
+  return [...seen];
+}
+
+function renderScorePanel() {
+  const week=state.currentWeek; ensureWeek(week);
+  const games=uniqueGames(), scores=state.scores[week]||{};
+  const el=document.getElementById('score-rows');
+  if (!games.length) { el.innerHTML='<p class="no-games-hint">Enter game names in the pick cards below (e.g. <strong>KC @ LAR</strong>) — score fields appear here for auto-grading.</p>'; return; }
+  el.innerHTML=games.map(game=>{
+    const pg=parseGame(game), sv=scores[game]||{};
+    const al=pg?pg.away:'Away', hl=pg?pg.home:'Home';
+    return `<div class="score-row">
+      <div class="score-game-label">${esc(game)}</div>
+      <div class="score-inputs">
+        <div><label class="field-label">${esc(al)}</label>
+          <input type="number" min="0" value="${sv.away??''}" placeholder="0" onchange="wScore('${esc(game)}','away',this.value)"></div>
+        <div class="score-sep">@</div>
+        <div><label class="field-label">${esc(hl)}</label>
+          <input type="number" min="0" value="${sv.home??''}" placeholder="0" onchange="wScore('${esc(game)}','home',this.value)"></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ════════════════════════════════════════════════════════
+// PARSE + CALC
+// ════════════════════════════════════════════════════════
+function parseGame(s) {
+  s=s.trim();
+  const am=s.match(/^(.+?)\s*@\s*(.+)$/); if(am) return {away:am[1].trim(),home:am[2].trim()};
+  const vm=s.match(/^(.+?)\s+vs\.?\s+(.+)$/i); if(vm) return {away:vm[1].trim(),home:vm[2].trim()};
+  return null;
+}
+function parseSpread(s) {
+  const m=s.trim().match(/^(.+?)\s*([+-]\d+\.?\d*)$/); if(!m) return null;
+  return {team:m[1].trim(), spread:parseFloat(m[2])};
+}
+function parseOU(s) {
+  const m=s.trim().match(/^([ou](?:ver|nder)?)\s*(\d+\.?\d*)$/i); if(!m) return null;
+  return {dir:m[1][0].toLowerCase()==='o'?'over':'under', line:parseFloat(m[2])};
+}
+function tmatch(a,b) {
+  if(!a||!b) return false; a=a.toLowerCase().trim(); b=b.toLowerCase().trim();
+  return a===b||a.includes(b)||b.includes(a);
+}
+function calcResult(pick, gameName, awayScore, homeScore) {
+  const pg=parseGame(gameName); if(!pg) return null;
+  if (pick.type==='spread') {
+    const sp=parseSpread(pick.pick); if(!sp) return null;
+    let isAway=null;
+    if(tmatch(sp.team,pg.away)) isAway=true;
+    if(tmatch(sp.team,pg.home)) isAway=false;
+    if(isAway===null) return null;
+    const margin=(isAway?awayScore-homeScore:homeScore-awayScore)+sp.spread;
+    return margin>0?'win':margin<0?'loss':'push';
+  }
+  if (pick.type==='ou') {
+    const ou=parseOU(pick.pick); if(!ou) return null;
+    const total=awayScore+homeScore;
+    if(total===ou.line) return 'push';
+    return (total>ou.line)===(ou.dir==='over')?'win':'loss';
+  }
+  return null;
+}
+
+// ════════════════════════════════════════════════════════
+// AUTO-GRADE
+// ════════════════════════════════════════════════════════
+function autoGrade() {
+  const week=state.currentWeek, wd=state.weeks[week], scores=state.scores[week]||{};
+  if (!wd) { showStatus('No picks for this week yet.','warn'); return; }
+  const games=uniqueGames();
+  if (!games.length) { showStatus('Enter game names in the picks first.','warn'); return; }
+  if (!games.some(g=>scores[g]&&scores[g].away!=null&&scores[g].home!=null)) { showStatus('Enter at least one final score above, then try again.','warn'); return; }
+
+  const items=[];
+  state.players.forEach((name,pi) => {
+    (wd[pi]||[]).forEach((pick,ki) => {
+      if (!pick.game.trim()||!pick.pick.trim()) return;
+      const sc=scores[pick.game.trim()];
+      if (!sc||sc.away==null||sc.home==null) { items.push({pi,ki,name,pick,result:null,reason:'No score entered'}); return; }
+      const result=calcResult(pick,pick.game.trim(),sc.away,sc.home);
+      items.push(result ? {pi,ki,name,pick,result,away:sc.away,home:sc.home} : {pi,ki,name,pick,result:null,reason:`Couldn't parse "${pick.pick}"`});
+    });
+  });
+  if (!items.length) { showStatus('No gradeable picks — fill in game names and picks.','warn'); return; }
+  pendingGrades=items;
+  renderGradeModal(items);
+}
+
+function renderGradeModal(items) {
+  document.getElementById('grade-preview').innerHTML = items.map(item => {
+    const {name,pick,result,reason,away,home}=item;
+    const icon=result==='win'?'✅':result==='loss'?'❌':result==='push'?'🟡':'⚠️';
+    const badge=result?`<span class="badge badge-${result}">${result.toUpperCase()}</span>`:'<span class="badge badge-skip">SKIP</span>';
+    let calc='';
+    if (result&&away!=null) {
+      const pg=parseGame(pick.game);
+      if (pick.type==='spread') {
+        const sp=parseSpread(pick.pick);
+        if(sp&&pg){const pw=tmatch(sp.team,pg.away)?away:home,pl=tmatch(sp.team,pg.away)?home:away;calc=`${pg.away} ${away} @ ${pg.home} ${home} · ${sp.team} ${pw>pl?'won':'lost'} by ${Math.abs(pw-pl)} · adj ${pw-pl+sp.spread>0?'+':''}${(pw-pl+sp.spread).toFixed(1)}`;}
+      } else {
+        const ou=parseOU(pick.pick);
+        if(ou&&pg) calc=`${pg.away} ${away} + ${pg.home} ${home} = ${away+home} · line ${ou.line}`;
+      }
+    }
+    return `<div class="grade-item">
+      <div class="grade-icon">${icon}</div>
+      <div>
+        <div class="grade-player">${esc(name)} · ${pick.type==='ou'?'O/U':'SPD'}</div>
+        <div class="grade-pick-text">${esc(pick.game)} · <strong>${esc(pick.pick)}</strong>${badge}</div>
+        ${calc?`<div class="grade-calc">${calc}</div>`:reason?`<div class="grade-calc" style="color:var(--orange)">${esc(reason)}</div>`:''}
+      </div>
+    </div>`;
+  }).join('');
+  show('grade-modal');
+}
+
+function closeGradeModal() { hide('grade-modal'); pendingGrades=[]; }
+
+function applyGrades() {
+  wGrades(pendingGrades);
+  const n=pendingGrades.filter(g=>g.result).length;
+  closeGradeModal();
+  showStatus(`✓ Applied ${n} grade${n!==1?'s':''}.`,'success');
+}
+
+// ════════════════════════════════════════════════════════
+// ESPN FETCH
+// ════════════════════════════════════════════════════════
+async function fetchESPN(sport) {
+  const week=state.currentWeek, games=uniqueGames();
+  if (!games.length) { showStatus('Enter game names first.','warn'); return; }
+  const year=new Date().getMonth()<6?new Date().getFullYear()-1:new Date().getFullYear();
+  const path=sport==='nfl'?'football/nfl':'football/college-football';
+  const url=`https://site.api.espn.com/apis/site/v2/sports/${path}/scoreboard?seasontype=2&week=${week}&dates=${year}`;
+  showStatus(`Fetching ${sport.toUpperCase()} scores for Week ${week}…`,'info');
+  setBtnLoading(sport,true);
+  try {
+    const resp=await fetch(url); if(!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const data=await resp.json();
+    const done=(data.events||[]).map(ev=>{
+      const comp=ev.competitions[0];
+      const a=comp.competitors.find(c=>c.homeAway==='away'), h=comp.competitors.find(c=>c.homeAway==='home');
+      if(!a||!h||!comp.status.type.completed) return null;
+      return {aa:a.team.abbreviation,an:a.team.displayName,ha:h.team.abbreviation,hn:h.team.displayName,as:parseFloat(a.score)||0,hs:parseFloat(h.score)||0};
+    }).filter(Boolean);
+    if (!done.length) { showStatus(`No completed ${sport.toUpperCase()} games for Week ${week}.`,'warn'); setBtnLoading(sport,false); return; }
+    let matched=0;
+    games.forEach(gameName=>{
+      const pg=parseGame(gameName); if(!pg) return;
+      const hit=done.find(eg=>(tmatch(pg.away,eg.aa)||tmatch(pg.away,eg.an))&&(tmatch(pg.home,eg.ha)||tmatch(pg.home,eg.hn)));
+      if(hit){ wScore(gameName,'away',hit.as); wScore(gameName,'home',hit.hs); if(!state.scores[week])state.scores[week]={}; state.scores[week][gameName]={away:hit.as,home:hit.hs}; matched++; }
+    });
+    if(!db) renderScorePanel();
+    setBtnLoading(sport,false);
+    matched ? showStatus(`✓ Fetched ${matched}/${games.length} game${matched!==1?'s':''}. Click Auto-Grade All when ready.`,'success')
+            : showStatus(`Found ${done.length} games but none matched. Use abbreviations like <strong>KC @ LAR</strong>.`,'warn');
+  } catch(e) {
+    setBtnLoading(sport,false);
+    showStatus(String(e).includes('fetch')||String(e).includes('CORS')
+      ? 'ESPN blocked (CORS). Host on GitHub Pages to enable auto-fetch, or enter scores manually.'
+      : `ESPN error: ${e.message}. Enter scores manually.`,'error');
+  }
+}
+
+function showStatus(html,type) {
+  const el=document.getElementById('fetch-status');
+  el.className='fetch-status '+type; el.innerHTML=html; el.classList.remove('hidden');
+}
+function setBtnLoading(sport,loading) {
+  const b=document.getElementById(sport==='nfl'?'btn-nfl':'btn-cfb'); if(!b) return;
+  b.disabled=loading; b.textContent=loading?'⏳ Loading…':(sport==='nfl'?'⬇ Fetch NFL':'⬇ Fetch CFB');
+}
+
+// ════════════════════════════════════════════════════════
+// LEADERBOARD
+// ════════════════════════════════════════════════════════
+function calcStats(pi) {
+  let w=0,l=0,p=0; const recent=[];
+  Object.keys(state.weeks).map(Number).sort((a,b)=>a-b).forEach(week=>{
+    ((state.weeks[week]||[])[pi]||[]).forEach(pick=>{
+      if(pick.result==='win'){w++;recent.push('W');}
+      if(pick.result==='loss'){l++;recent.push('L');}
+      if(pick.result==='push'){p++;recent.push('P');}
+    });
+  });
+  return {w,l,p,recent:recent.slice(-5)};
+}
+
+function renderLeaderboard() {
+  const stats=state.players.map((name,i)=>({name,...calcStats(i)}));
+  stats.sort((a,b)=>b.w!==a.w?b.w-a.w:a.l-b.l);
+  document.getElementById('standings-body').innerHTML=stats.map((s,rank)=>{
+    const d=s.w+s.l, pct=d>0?s.w/d:0, pctStr=d>0?(pct*100).toFixed(1)+'%':'—';
+    const rb=rank<3?`<span class="rank-badge rank-${rank+1}">${rank+1}</span>`:`<span class="rank-badge rank-n">${rank+1}</span>`;
+    const dots=Array.from({length:5},(_,i)=>{const r=s.recent[s.recent.length-5+i];return r?`<div class="dot dot-${r.toLowerCase()}">${r}</div>`:`<div class="dot dot-empty">·</div>`;}).join('');
+    return `<tr><td>${rb}</td><td style="font-weight:600">${esc(s.name)}</td><td><span class="pill pill-green">${s.w}</span></td><td><span class="pill pill-red">${s.l}</span></td><td><span class="pill pill-yellow">${s.p}</span></td><td><div class="pct-bar-wrap"><div class="pct-bar"><div class="pct-fill" style="width:${(pct*100).toFixed(1)}%"></div></div><div class="pct-text">${pctStr}</div></div></td><td><div class="recent-res">${dots}</div></td></tr>`;
+  }).join('');
+
+  const wks=Object.keys(state.weeks).map(Number).sort((a,b)=>a-b);
+  const bd=document.getElementById('weekly-breakdown'), nm=document.getElementById('no-weeks-msg');
+  if(!wks.length){bd.innerHTML='';nm.classList.remove('hidden');return;}
+  nm.classList.add('hidden');
+  bd.innerHTML=wks.map(week=>`<div class="weekly-card"><div class="weekly-card-title">Week ${week}</div>${
+    state.players.map((name,pi)=>{
+      const picks=(state.weeks[week][pi]||[]),w=picks.filter(p=>p.result==='win').length,l=picks.filter(p=>p.result==='loss').length,p=picks.filter(p=>p.result==='push').length;
+      return `<div class="mini-row"><span>${esc(name)}</span><div class="mini-scores"><span style="color:var(--green);font-weight:700">${w}W</span><span style="color:var(--red);font-weight:700">${l}L</span>${p>0?`<span style="color:var(--yellow);font-weight:700">${p}P</span>`:''}</div></div>`;
+    }).join('')
+  }</div>`).join('');
+}
+
+// ════════════════════════════════════════════════════════
+// UTILS
+// ════════════════════════════════════════════════════════
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function show(id){document.getElementById(id).classList.remove('hidden');}
+function hide(id){document.getElementById(id).classList.add('hidden');}
+
+// ════════════════════════════════════════════════════════
+// START
+// ════════════════════════════════════════════════════════
+boot();
+</script>
+</body>
+</html>
