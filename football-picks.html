@@ -85,7 +85,7 @@
     .week-display{font-size:1.05rem;font-weight:700;min-width:76px;text-align:center}
     .picks-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:.875rem}
     .player-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden;transition:border-color .2s}
-    .player-card.my-card{border-color:var(--accent)}
+    .player-card.my-card{border-color:var(--accent)}.player-card.picks-in{border-color:var(--green)}.player-card.picks-in .player-card-header{background:rgba(34,197,94,.18)}
     .player-card-header{background:var(--card);padding:.55rem 1rem;font-weight:700;font-size:.875rem;display:flex;justify-content:space-between;align-items:center}
     .me-tag{background:var(--accent);color:#fff;font-size:.62rem;font-weight:700;padding:1px 5px;border-radius:3px;margin-left:5px;vertical-align:middle}
     .player-week-score{font-size:.72rem;font-weight:600;padding:2px 7px;border-radius:999px;background:var(--bg)}
@@ -620,12 +620,12 @@ function renderPicks() {
 
   document.getElementById('picks-grid').innerHTML = state.players.map((name, pi) => {
     const picks = wd[pi] || Array.from({length:PPC},emptyPick);
-    const isMe = pi === myPlayerIndex;
+    const isMe = pi === myPlayerIndex;const allIn = picks.length >= PPC && picks.every(p => (p.game||'').trim() && (p.pick||'').trim());
     const w=picks.filter(p=>p.result==='win').length, l=picks.filter(p=>p.result==='loss').length, pu=picks.filter(p=>p.result==='push').length;
     const sc = (w+l+pu) > 0
       ? `<span style="color:var(--green)">${w}W</span> <span style="color:var(--red)">${l}L</span>${pu>0?` <span style="color:var(--yellow)">${pu}P</span>`:''}`
       : `<span style="color:var(--dim)">0-0</span>`;
-    return `<div class="player-card${isMe?' my-card':''}">
+    return `<div class="player-card${isMe?' my-card':''}${allIn?' picks-in':''}">
       <div class="player-card-header">
         <span>${esc(name)}${isMe?'<span class="me-tag">You</span>':''}</span>
         <span class="player-week-score">${sc}</span>
@@ -668,7 +668,7 @@ function setResult(pi, ki, result) {
   wResult(pi, ki, result);
   if (db) return;
   const el = document.getElementById(`pick-${pi}_${ki}`); if (!el) return;
-  const isMe = pi === myPlayerIndex;
+  const isMe = pi === myPlayerIndex;const allIn = picks.length >= PPC && picks.every(p => (p.game||'').trim() && (p.pick||'').trim());
   el.className = `pick-item${result!=='tbd'?' result-'+result:''}${!isMe?' pick-readonly':''}`;
   el.querySelectorAll('.res-btn').forEach((b,i) => {
     const r=['win','loss','push','tbd'][i];b.className='res-btn'+(r===result&&result!=='tbd'?' active-'+r:'');
