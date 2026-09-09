@@ -271,7 +271,7 @@
         <ol style="padding-left:1.25rem">
           <li>Set player names, connect Firebase, host on GitHub Pages, and share the URL.</li>
           <li>Each player opens the URL, taps their name, and enters their 2 picks each week.</li>
-          <li>After games finish, use <strong>Fetch NFL / CFB Scores</strong> (or enter scores manually), then click <strong>Auto-Grade All</strong>.</li>
+          <li>After games finish, click <strong>Fetch &amp; Score All</strong> — it auto-fetches NFL &amp; CFB scores and opens the grade preview in one step.</li>
           <li>Check <strong>Standings</strong> for the season leaderboard — updates live for everyone.</li>
         </ol>
         <p style="margin-top:.75rem;font-size:.75rem;color:var(--dim)">
@@ -298,9 +298,9 @@
         <div class="score-panel-header">
           <div style="font-weight:700;font-size:.92rem">📊 Game Scores &amp; Auto-Grade</div>
           <div class="score-panel-actions">
-            <button class="btn btn-ghost btn-sm" id="btn-nfl" onclick="fetchESPN('nfl')">⬇ Fetch NFL</button>
-            <button class="btn btn-ghost btn-sm" id="btn-cfb" onclick="fetchESPN('cfb')">⬇ Fetch CFB</button>
-            <button class="btn btn-accent btn-sm" onclick="autoGrade()">⚡ Auto-Grade All</button>
+            <button class="btn btn-accent btn-sm" id="btn-fetch-score" onclick="fetchAndScore()">⚡ Fetch & Score All</button>
+            
+            
           </div>
         </div>
         <div class="score-rows" id="score-rows"></div>
@@ -829,9 +829,9 @@ function applyGrades() {
 }
 
 // ════════════════════════════════════════════════════════
-// ESPN FETCH
+// FETCH & SCORE
 // ════════════════════════════════════════════════════════
-async function fetchESPN(sport) {
+async function fetchAndScore(){const week=state.currentWeek,games=uniqueGames();if(!games.length){showStatus('Enter game names in the picks first.','warn');return;}const btn=document.getElementById('btn-fetch-score');btn.disabled=true;btn.textContent='Loading...';showStatus('Fetching NFL and CFB scores...','info');await fetchESPN('nfl');await fetchESPN('cfb');btn.disabled=false;btn.textContent='Fetch & Score All';const ws=state.scores[week]||{};const has=games.some(g=>ws[g]&&ws[g].away!=null&&ws[g].home!=null);if(!has){showStatus('No completed games found. Enter scores manually.','warn');return;}showStatus('Scores fetched. Reviewing grades...','success');setTimeout(()=>autoGrade(),400);}async function fetchESPN(sport) {
   const week=state.currentWeek, games=uniqueGames();
   if (!games.length) { showStatus('Enter game names first.','warn'); return; }
   const year=new Date().getMonth()<6?new Date().getFullYear()-1:new Date().getFullYear();
