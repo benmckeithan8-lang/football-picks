@@ -9,7 +9,7 @@
   <style>
     *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
     :root{
-      --bg:#111827;--surface:#1f2937;--card:#374151;--border:#4b5563;
+      --bg:#111827;--surface:#1f2937;--card:#374151;--bordher:#4b5563;
       --accent:#f97316;--green:#22c55e;--red:#ef4444;--yellow:#eab308;
       --orange:#fb923c;--text:#f9fafb;--muted:#9ca3af;--dim:#6b7280;
     }
@@ -438,7 +438,7 @@ function parseFbPicks(val) {
   Object.entries(val).forEach(([week, wd]) => {
     r[week] = Array.from({length: PC}, (_, pi) => {
       const pd = wd[pi] || {};
-      return Array.from({length: PPC}, (_, ki) => pd[ki] || emptyPick());
+      return Array.from({length: PPC}, (_, ki) => { const raw = pd[ki]; return raw ? {...emptyPick(), ...raw} : emptyPick(); });
     });
   });
   return r;
@@ -700,7 +700,7 @@ function patchSummary() {
 function uniqueGames() {
   const wd=state.weeks[state.currentWeek]; if(!wd) return [];
   const seen=new Set();
-  wd.forEach(pp=>pp.forEach(p=>{if(p.game.trim())seen.add(p.game.trim());}));
+  wd.forEach(pp=>pp.forEach(p=>{const g=p.game||'';if(g.trim())seen.add(g.trim());}));
   return [...seen];
 }
 
