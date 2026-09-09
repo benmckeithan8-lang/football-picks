@@ -659,7 +659,7 @@ function pickItemHTML(pi, ki, pick, isMe) {
       <button class="res-btn${pick.result==='win'?' active-win':''}"  onclick="setResult(${pi},${ki},'win')">W</button>
       <button class="res-btn${pick.result==='loss'?' active-loss':''}" onclick="setResult(${pi},${ki},'loss')">L</button>
       <button class="res-btn${pick.result==='push'?' active-push':''}" onclick="setResult(${pi},${ki},'push')">Push</button>
-      <button class="res-btn${pick.result==='tbd'?' active-tbd':''}"  onclick="setResult(${pi},${ki},'tbd')">TBD</button>
+      <button class="res-btn"  onclick="setResult(${pi},${ki},'tbd')">TBD</button>
     </div>
   </div>`;
 }
@@ -671,7 +671,7 @@ function setResult(pi, ki, result) {
   const isMe = pi === myPlayerIndex;
   el.className = `pick-item${result!=='tbd'?' result-'+result:''}${!isMe?' pick-readonly':''}`;
   el.querySelectorAll('.res-btn').forEach((b,i) => {
-    b.className = 'res-btn' + (['win','loss','push','tbd'][i]===result?' active-'+['win','loss','push','tbd'][i]:'');
+    const r=['win','loss','push','tbd'][i];b.className='res-btn'+(r===result&&result!=='tbd'?' active-'+r:'');
   });
   patchCard(pi); patchSummary();
 }
