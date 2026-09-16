@@ -111,8 +111,15 @@
     .score-panel-header{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap}
     .score-panel-actions{display:flex;gap:.4rem;flex-wrap:wrap}
     .score-rows{margin-top:.875rem;display:flex;flex-direction:column;gap:.5rem}
-    .score-row{display:flex;align-items:center;gap:.875rem;background:var(--card);border-radius:8px;padding:.55rem .875rem;flex-wrap:wrap}
+    .score-row{display:flex;flex-direction:column;gap:.375rem;background:var(--card);border-radius:8px;padding:.55rem .875rem}
+    .score-row-top{display:flex;align-items:center;gap:.875rem;flex-wrap:wrap}
     .score-game-label{font-size:.83rem;font-weight:600;flex:1;min-width:100px}
+    .score-game-picks{display:flex;flex-wrap:wrap;gap:.375rem;padding-top:.1rem}
+    .score-pick-pill{display:inline-flex;align-items:center;gap:.3rem;background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:.2rem .6rem;font-size:.74rem}
+    .score-pick-pill .pick-name{font-weight:700;color:var(--text)}
+    .score-pick-pill.pick-res-win{background:rgba(22,163,74,.1);border-color:rgba(22,163,74,.4)}
+    .score-pick-pill.pick-res-loss{background:rgba(220,38,38,.1);border-color:rgba(220,38,38,.4)}
+    .score-pick-pill.pick-res-push{background:rgba(217,119,6,.1);border-color:rgba(217,119,6,.4)}
     .score-inputs{display:flex;align-items:flex-end;gap:.45rem}
     .score-inputs input[type=number]{width:66px;text-align:center;font-weight:700;font-size:.95rem}
     .score-sep{color:var(--muted);font-weight:700;padding-bottom:.4rem;font-size:.82rem}
@@ -314,7 +321,6 @@
         </div>
         <div id="score-rows" style="margin-bottom:.75rem"></div>
         <div id="fetch-status" class="hidden"></div>
-        <div id="picks-summary"></div>
       </div>
 
       <!-- My picks entry -->
@@ -638,9 +644,7 @@ function renderPicks() {
 
 
 function refreshSummary() {
-  const wd = state.weeks[state.currentWeek] || [];
-  const el = document.getElementById('picks-summary');
-  if (el) el.innerHTML = renderPicksSummary(wd);
+  renderScorePanel();
 }
 
 function renderPicksSummary(wd) {
@@ -792,25 +796,29 @@ function uniqueGames() {
 }
 
 function renderScorePanel() {
-  const week=state.currentWeek; ensureWeek(week);
-  const games=uniqueGames(), scores=state.scores[week]||{};
-  const el=document.getElementById('score-rows');
-  if (!games.length) { el.innerHTML='<p class="no-games-hint">Enter game names in the pick cards below (e.g. <strong>KC @ LAR</strong>) — score fields appear here for auto-grading.</p>'; return; }
-  el.innerHTML=games.map(game=>{
-    const pg=parseGame(game), sv=scores[game]||{};
-    const al=pg?pg.away:'Away', hl=pg?pg.home:'Home';
-    return `<div class="score-row">
-      <div class="score-game-label">${esc(game)}</div>
-      <div class="score-inputs">
-        <div><label class="field-label">${esc(al)}</label>
-          <input type="number" min="0" value="${sv.away??''}" placeholder="0" onchange="wScore('${esc(game)}','away',this.value)"></div>
-        <div class="score-sep">@</div>
-        <div><label class="field-label">${esc(hl)}</label>
-          <input type="number" min="0" value="${sv.home??''}" placeholder="0" onchange="wScore('${esc(game)}','home',this.value)"></div>
-      </div>
-    </div>`;
-  }).join('');
-}
+    const week=state.currentWeek; ensureWeek(week);
+    const games=uniqueGames(), scores=state.scores[week]||{};
+    const wd=state.weeks[week]||[];
+    const el=document.getElementById('score-rows');
+    if (!games.length) { el.innerHTML='<p class="no-games-hint">Enter game names in the pick cards below (e.g. <strong>KC @ LAR</strong>) — score fields appear here for auto-grading.</p>'; return; }
+    el.innerHTML=games.map(game=>{
+      const pg=parseGame(game), sv=scores[game]||{};
+      const al=pg?pg.away:'Away', hl=pg?pg.home:'Home';
+      const gamePicks=[];
+      wd.forEach((pp,pi)=>{
+        pp.forEach((p)=>{
+          if((p.game||'').trim()===game) gamePicks.push({name:state.players[pi],pick:p.pick,type:p.type,result:p.result});
+        });
+      });
+      const picksHtml=gamePicks.length?'<div class="score-game-picks">'+gamePicks.map(gp=>{
+        const chip=gp.type==='ou'?'chip-ou':'chip-spread';
+        const lbl=gp.type==='ou'?'O/U':'SPD';
+        const rc=gp.result&&gp.result!=='tbd'?' pick-res-'+gp.result:'';
+        return '<span class="score-pick-pill'+rc+'"><span class="pick-name">'+esc(gp.name)+'</span> <span class="pick-type-chip '+chip+'">'+lbl+'</span> '+(esc(gp.pick)||'—')+'</span>';
+      }).join('')+'</div>':'';
+      return '<div class="score-row"><div class="score-row-top"><div class="score-game-label">'+esc(game)+'</div><div class="score-inputs"><div><label class="field-label">'+esc(al)+'</label><input type="number" min="0" value="'+(sv.away??'')+'" placeholder="0" onchange="wScore(\''+esc(game)+'\',\'away\',this.value)"></div><div class="score-sep">@</div><div><label class="field-label">'+esc(hl)+'</label><input type="number" min="0" value="'+(sv.home??'')+'" placeholder="0" onchange="wScore(\''+esc(game)+'\',\'home\',this.value)"></div></div></div>'+picksHtml+'</div>';
+    }).join('');
+  }
 
 // ════════════════════════════════════════════════════════
 // PARSE + CALC
