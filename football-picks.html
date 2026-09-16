@@ -9,9 +9,9 @@
   <style>
     *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
     :root{
-      --bg:#111827;--surface:#1f2937;--card:#374151;--bordher:#4b5563;
-      --accent:#f97316;--green:#22c55e;--red:#ef4444;--yellow:#eab308;
-      --orange:#fb923c;--text:#f9fafb;--muted:#9ca3af;--dim:#6b7280;
+      --bg:#f1f5f9;--surface:#ffffff;--card:#f8fafc;--border:#e2e8f0;
+      --accent:#f97316;--green:#16a34a;--red:#dc2626;--yellow:#d97706;
+      --orange:#ea580c;--text:#1e293b;--muted:#64748b;--dim:#94a3b8;
     }
     body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
 
@@ -75,7 +75,7 @@
 
     /* FIREBASE NOTICE */
     .firebase-notice{border-color:var(--accent)!important;background:rgba(249,115,22,.05)!important}
-    .firebase-notice code{background:rgba(255,255,255,.08);padding:1px 5px;border-radius:3px;font-family:monospace;font-size:.85em}
+    .firebase-notice code{background:rgba(0,0,0,.06);padding:1px 5px;border-radius:3px;font-family:monospace;font-size:.85em}
     .db-chip{display:inline-flex;align-items:center;gap:4px;font-size:.72rem;padding:2px 8px;border-radius:999px;border:1px solid}
     .db-chip.local{border-color:var(--yellow);color:var(--yellow)}
     .db-chip.live{border-color:var(--green);color:var(--green)}
@@ -124,7 +124,7 @@
     .no-games-hint{color:var(--dim);font-size:.8rem;font-style:italic;margin-top:.5rem}
 
     /* GRADE MODAL */
-    .grade-item{display:flex;align-items:flex-start;gap:.7rem;padding:.6rem 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:.83rem}
+    .grade-item{display:flex;align-items:flex-start;gap:.7rem;padding:.6rem 0;border-bottom:1px solid rgba(0,0,0,.04);font-size:.83rem}
     .grade-item:last-child{border-bottom:none}
     .grade-icon{font-size:.95rem;flex-shrink:0;margin-top:1px}
     .grade-player{font-weight:700;color:var(--muted);font-size:.72rem;text-transform:uppercase}
@@ -140,9 +140,9 @@
     .standings-table{width:100%;border-collapse:collapse;font-size:.85rem}
     .standings-table th{text-align:left;padding:.55rem .875rem;background:var(--card);color:var(--muted);font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;font-weight:600}
     .standings-table th:first-child{border-radius:6px 0 0 6px}.standings-table th:last-child{border-radius:0 6px 6px 0}
-    .standings-table td{padding:.65rem .875rem;border-bottom:1px solid rgba(255,255,255,.04)}
+    .standings-table td{padding:.65rem .875rem;border-bottom:1px solid rgba(0,0,0,.04)}
     .standings-table tr:last-child td{border-bottom:none}
-    .standings-table tr:hover td{background:rgba(255,255,255,.02)}
+    .standings-table tr:hover td{background:rgba(0,0,0,.02)}
     .rank-badge{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;font-weight:700;font-size:.78rem}
     .rank-1{background:#FFD700;color:#111}.rank-2{background:#C0C0C0;color:#111}.rank-3{background:#CD7F32;color:#fff}.rank-n{background:var(--card);color:var(--muted)}
     .pct-bar-wrap{display:flex;align-items:center;gap:.5rem}
@@ -159,7 +159,7 @@
     .weekly-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:.875rem}
     .weekly-card{background:var(--card);border:1px solid var(--border);border-radius:8px;overflow:hidden}
     .weekly-card-title{padding:.45rem .875rem;font-weight:700;font-size:.83rem;background:rgba(0,0,0,.2)}
-    .mini-row{display:flex;justify-content:space-between;align-items:center;padding:.38rem .875rem;border-top:1px solid rgba(255,255,255,.04);font-size:.78rem}
+    .mini-row{display:flex;justify-content:space-between;align-items:center;padding:.38rem .875rem;border-top:1px solid rgba(0,0,0,.04);font-size:.78rem}
     .mini-scores{display:flex;gap:5px}
 
     /* CONNECTING */
@@ -307,7 +307,19 @@
         <div id="fetch-status" class="hidden"></div>
       </div>
 
-      <div class="picks-grid" id="picks-grid"></div>
+      <!-- All picks summary (combined with scores) -->
+      <div class="card">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.875rem">
+          <div class="picks-summary-header" style="margin-bottom:0">📋 Week Picks</div>
+          <button class="btn btn-accent btn-sm" id="btn-fetch-score" onclick="fetchAndScore()">⚡ Fetch &amp; Score All</button>
+        </div>
+        <div id="score-rows" style="margin-bottom:.75rem"></div>
+        <div id="fetch-status" class="hidden"></div>
+        <div id="picks-summary"></div>
+      </div>
+
+      <!-- My picks entry -->
+      <div class="card" id="my-picks-section"></div>
     </div>
 
     <!-- ══ STANDINGS TAB ══ -->
@@ -597,42 +609,115 @@ function changeWeek(d) {
 
 function ensureWeek(week) {
   if (!state.weeks[week])
-    state.weeks[week] = Array.from({length: PC}, () => Array.from({length: PPC}, emptyPick));
-  while (state.weeks[week].length < PC) state.weeks[week].push(Array.from({length: PPC}, emptyPick));
-  state.weeks[week].forEach(pp => { while(pp.length < PPC) pp.push(emptyPick()); });
+    state.weeks[week] = Array.from({length: PC}, () => Array.from({length: PPC}, (_, ki) => emptyPick(ki)));
+  while (state.weeks[week].length < PC) state.weeks[week].push(Array.from({length: PPC}, (_, ki) => emptyPick(ki)));
+  state.weeks[week].forEach(pp => { let ki=pp.length; while(pp.length < PPC) pp.push(emptyPick(ki++)); });
   if (!state.scores[week]) state.scores[week] = {};
 }
 
-function emptyPick() { return {game:'', type:'spread', pick:'', result:'tbd'}; }
+function emptyPick(ki=0) { return {game:'', type:ki===1?'ou':'spread', pick:'', result:'tbd'}; }
 
 function renderPicks() {
   const week = state.currentWeek;
-  document.getElementById('week-display').textContent = `Week ${week}`;
+  document.getElementById('week-display').textContent = 'Week ' + week;
   ensureWeek(week);
   const wd = state.weeks[week];
-
   let tw=0,tl=0,tp=0;
   wd.forEach(pp => pp.forEach(p => { if(p.result==='win')tw++; if(p.result==='loss')tl++; if(p.result==='push')tp++; }));
   const dec = tw+tl+tp, tot = PC*PPC;
-  document.getElementById('week-summary').textContent = dec > 0 ? `${dec}/${tot} picks graded` : '';
-
+  document.getElementById('week-summary').textContent = dec > 0 ? (dec+'/'+tot+' picks graded') : '';
   renderScorePanel();
+  refreshSummary();
+  const myEl = document.getElementById('my-picks-section');
+  if (myPlayerIndex >= 0) {
+    myEl.innerHTML = renderMyPicksForm(myPlayerIndex, wd[myPlayerIndex] || []);
+  } else {
+    myEl.innerHTML = '<p class="no-player-msg">👉 Select your name to enter your picks.</p>';
+  }
+}
 
-  document.getElementById('picks-grid').innerHTML = state.players.map((name, pi) => {
-    const picks = wd[pi] || Array.from({length:PPC},emptyPick);
-    const isMe = pi === myPlayerIndex;const allIn = picks.length >= PPC && picks.every(p => (p.game||'').trim() && (p.pick||'').trim());
+
+
+function refreshSummary() {
+  const wd = state.weeks[state.currentWeek] || [];
+  const el = document.getElementById('picks-summary');
+  if (el) el.innerHTML = renderPicksSummary(wd);
+}
+
+function renderPicksSummary(wd) {
+  return state.players.map((name, pi) => {
+    const picks = wd[pi] || Array.from({length:PPC}, (_, ki) => emptyPick(ki));
+    const isMe = pi === myPlayerIndex;
     const w=picks.filter(p=>p.result==='win').length, l=picks.filter(p=>p.result==='loss').length, pu=picks.filter(p=>p.result==='push').length;
-    const sc = (w+l+pu) > 0
-      ? `<span style="color:var(--green)">${w}W</span> <span style="color:var(--red)">${l}L</span>${pu>0?` <span style="color:var(--yellow)">${pu}P</span>`:''}`
-      : `<span style="color:var(--dim)">0-0</span>`;
-    return `<div class="player-card${isMe?' my-card':''}${allIn?' picks-in':''}">
-      <div class="player-card-header">
-        <span>${esc(name)}${isMe?'<span class="me-tag">You</span>':''}</span>
-        <span class="player-week-score">${sc}</span>
-      </div>
-      ${picks.map((pick, ki) => pickItemHTML(pi, ki, pick, isMe)).join('')}
-    </div>`;
+    const d=w+l+pu;
+    const scoreHtml = d>0
+      ? '<span style="color:var(--green)">'+w+'W</span>&nbsp;<span style="color:var(--red)">'+l+'L</span>'+(pu>0?'&nbsp;<span style="color:var(--yellow)">'+pu+'P</span>':'')
+      : '<span style="color:var(--dim)">—</span>';
+    const allIn = picks.length >= PPC && picks.every(p => (p.game||'').trim() && (p.pick||'').trim());
+
+    const pickLine = (pick, ki) => {
+      const label = ki===0 ? 'SPD' : 'O/U';
+      const chipCls = ki===0 ? 'chip-spread' : 'chip-ou';
+      const wb = pick.result==='win'?' active-win':'', lb = pick.result==='loss'?' active-loss':'', pb = pick.result==='push'?' active-push':'';
+      const resBtns = '<div class="summary-res-row">'
+        + '<button class="summary-res-btn'+wb+'" onclick="setResult('+pi+','+ki+',\'win\')">W</button>'
+        + '<button class="summary-res-btn'+lb+'" onclick="setResult('+pi+','+ki+',\'loss\')">L</button>'
+        + '<button class="summary-res-btn'+pb+'" onclick="setResult('+pi+','+ki+',\'push\')">P</button>'
+        + '<button class="summary-res-btn" onclick="setResult('+pi+','+ki+',\'tbd\')">—</button>'
+        + '</div>';
+      if (!(pick.game||'').trim() && !(pick.pick||'').trim()) {
+        return '<div class="summary-pick-line"><span class="pick-type-chip '+chipCls+'">'+label+'</span><span class="summary-empty">not entered</span></div>';
+      }
+      return '<div class="summary-pick-line">'
+        + '<span class="pick-type-chip '+chipCls+'">'+label+'</span>'
+        + ((pick.game||'').trim() ? '<span class="summary-game">'+esc(pick.game)+'</span>' : '')
+        + '<span class="summary-pick-val">'+(esc(pick.pick)||'—')+'</span>'
+        + resBtns
+        + '</div>';
+    };
+
+    const rowCls = 'summary-row'+(isMe?' summary-row-me':'')+(allIn?' summary-row-allin':'');
+    return '<div class="'+rowCls+'">'
+      + '<div class="summary-name">'+esc(name)+(isMe?'<span class="me-tag">You</span>':'')+'</div>'
+      + '<div class="summary-picks">'+picks.map(pickLine).join('')+'</div>'
+      + '<div class="summary-score">'+scoreHtml+'</div>'
+      + '</div>';
   }).join('');
+}
+
+function renderMyPicksForm(pi, picks) {
+  const picksArr = Array.from({length:PPC}, (_, ki) => picks[ki] || emptyPick(ki));
+  const pickRow = (pick, ki) => {
+    const isSpread = ki === 0;
+    const label = isSpread ? '📌 Pick 1 — Spread' : '📊 Pick 2 — Over / Under';
+    const ph = isSpread ? 'e.g. Eagles -3.5' : 'e.g. OVER 47.5';
+    const rc = pick.result !== 'tbd' ? ' result-'+pick.result : '';
+    const type = isSpread ? 'spread' : 'ou';
+    const wA=pick.result==='win'?' active-win':'', lA=pick.result==='loss'?' active-loss':'', pA=pick.result==='push'?' active-push':'', tA=pick.result==='tbd'?' active-tbd':'';
+    return '<div class="my-pick-row'+rc+'" id="mypick-'+pi+'_'+ki+'">'
+      + '<div class="my-pick-slot-label">'+label+'</div>'
+      + '<div class="my-pick-inputs">'
+      + '<div><label class="field-label">Game</label>'
+      + '<input type="text" value="'+esc(pick.game)+'" placeholder="e.g. KC @ LAR"'
+      + ' onchange="wPickField('+pi+','+ki+',\'game\',this.value);wPickField('+pi+','+ki+',\'type\',\''+type+'\');renderScorePanel();refreshSummary()"></div>'
+      + '<div><label class="field-label">Pick</label>'
+      + '<input type="text" value="'+esc(pick.pick)+'" placeholder="'+ph+'"'
+      + ' onchange="wPickField('+pi+','+ki+',\'pick\',this.value);wPickField('+pi+','+ki+',\'type\',\''+type+'\');refreshSummary()"></div>'
+      + '</div>'
+      + '<div class="my-pick-result-row">'
+      + '<span class="result-label">Result</span>'
+      + '<button class="res-btn'+wA+'" onclick="setResult('+pi+','+ki+',\'win\')">W</button>'
+      + '<button class="res-btn'+lA+'" onclick="setResult('+pi+','+ki+',\'loss\')">L</button>'
+      + '<button class="res-btn'+pA+'" onclick="setResult('+pi+','+ki+',\'push\')">Push</button>'
+      + '<button class="res-btn'+tA+'" onclick="setResult('+pi+','+ki+',\'tbd\')">TBD</button>'
+      + '</div>'
+      + '</div>';
+  };
+  return '<div class="my-picks-header">'
+    + '<div class="my-picks-title">✏️ Your Picks — '+esc(state.players[pi])+'</div>'
+    + '<button class="switch-btn" onclick="switchPlayer()">Switch</button>'
+    + '</div>'
+    + picksArr.map(pickRow).join('');
 }
 
 function pickItemHTML(pi, ki, pick, isMe) {
@@ -667,13 +752,16 @@ function pickItemHTML(pi, ki, pick, isMe) {
 function setResult(pi, ki, result) {
   wResult(pi, ki, result);
   if (db) return;
-  const el = document.getElementById(`pick-${pi}_${ki}`); if (!el) return;
-  const isMe = pi === myPlayerIndex;const allIn = picks.length >= PPC && picks.every(p => (p.game||'').trim() && (p.pick||'').trim());
-  el.className = `pick-item${result!=='tbd'?' result-'+result:''}${!isMe?' pick-readonly':''}`;
-  el.querySelectorAll('.res-btn').forEach((b,i) => {
-    const r=['win','loss','push','tbd'][i];b.className='res-btn'+(r===result&&result!=='tbd'?' active-'+r:'');
-  });
-  patchCard(pi); patchSummary();
+  const myRow = document.getElementById('mypick-'+pi+'_'+ki);
+  if (myRow) {
+    myRow.className = 'my-pick-row'+(result!=='tbd'?' result-'+result:'');
+    myRow.querySelectorAll('.res-btn').forEach((b,i) => {
+      const r = ['win','loss','push','tbd'][i];
+      b.className = 'res-btn' + (r===result ? (result!=='tbd'?' active-'+r:' active-tbd') : '');
+    });
+  }
+  refreshSummary();
+  patchSummary();
 }
 
 function patchCard(pi) {
