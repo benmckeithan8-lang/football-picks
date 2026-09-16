@@ -120,6 +120,13 @@
     .score-pick-pill.pick-res-win{background:rgba(22,163,74,.1);border-color:rgba(22,163,74,.4)}
     .score-pick-pill.pick-res-loss{background:rgba(220,38,38,.1);border-color:rgba(220,38,38,.4)}
     .score-pick-pill.pick-res-push{background:rgba(217,119,6,.1);border-color:rgba(217,119,6,.4)}
+    .pill-grade-btns{display:inline-flex;gap:2px;margin-left:.35rem;border-left:1px solid rgba(0,0,0,.1);padding-left:.35rem}
+    .pgb{padding:.1rem .28rem;border:1px solid transparent;border-radius:3px;background:transparent;font-size:.6rem;font-weight:700;cursor:pointer;color:var(--muted);line-height:1}
+    .pgb:hover{border-color:currentColor}
+    .pgb-w:hover,.pgb-w.pgb-active{color:var(--green);border-color:var(--green)}
+    .pgb-l:hover,.pgb-l.pgb-active{color:var(--red);border-color:var(--red)}
+    .pgb-p:hover,.pgb-p.pgb-active{color:var(--yellow);border-color:var(--yellow)}
+    .pgb-tbd.pgb-active{color:var(--dim);border-color:var(--dim)}
     .score-inputs{display:flex;align-items:flex-end;gap:.45rem}
     .score-inputs input[type=number]{width:66px;text-align:center;font-weight:700;font-size:.95rem}
     .score-sep{color:var(--muted);font-weight:700;padding-bottom:.4rem;font-size:.82rem}
@@ -806,15 +813,22 @@ function renderScorePanel() {
       const al=pg?pg.away:'Away', hl=pg?pg.home:'Home';
       const gamePicks=[];
       wd.forEach((pp,pi)=>{
-        pp.forEach((p)=>{
-          if((p.game||'').trim()===game) gamePicks.push({name:state.players[pi],pick:p.pick,type:p.type,result:p.result});
+        pp.forEach((p,ki)=>{
+          if((p.game||'').trim()===game) gamePicks.push({name:state.players[pi],pick:p.pick,type:p.type,result:p.result,pi,ki});
         });
       });
       const picksHtml=gamePicks.length?'<div class="score-game-picks">'+gamePicks.map(gp=>{
         const chip=gp.type==='ou'?'chip-ou':'chip-spread';
         const lbl=gp.type==='ou'?'O/U':'SPD';
         const rc=gp.result&&gp.result!=='tbd'?' pick-res-'+gp.result:'';
-        return '<span class="score-pick-pill'+rc+'"><span class="pick-name">'+esc(gp.name)+'</span> <span class="pick-type-chip '+chip+'">'+lbl+'</span> '+(esc(gp.pick)||'—')+'</span>';
+        const r=gp.result||'tbd';
+        const gb='<span class="pill-grade-btns">'+
+          '<button class="pgb pgb-w'+(r==='win'?' pgb-active':'')+'" onclick="setResult('+gp.pi+','+gp.ki+',\'win\')">W</button>'+
+          '<button class="pgb pgb-l'+(r==='loss'?' pgb-active':'')+'" onclick="setResult('+gp.pi+','+gp.ki+',\'loss\')">L</button>'+
+          '<button class="pgb pgb-p'+(r==='push'?' pgb-active':'')+'" onclick="setResult('+gp.pi+','+gp.ki+',\'push\')">P</button>'+
+          '<button class="pgb pgb-tbd'+(r==='tbd'?' pgb-active':'')+'" onclick="setResult('+gp.pi+','+gp.ki+',\'tbd\')">—</button>'+
+        '</span>';
+        return '<span class="score-pick-pill'+rc+'"><span class="pick-name">'+esc(gp.name)+'</span> <span class="pick-type-chip '+chip+'">'+lbl+'</span> '+(esc(gp.pick)||'—')+gb+'</span>';
       }).join('')+'</div>':'';
       return '<div class="score-row"><div class="score-row-top"><div class="score-game-label">'+esc(game)+'</div><div class="score-inputs"><div><label class="field-label">'+esc(al)+'</label><input type="number" min="0" value="'+(sv.away??'')+'" placeholder="0" onchange="wScore(\''+esc(game)+'\',\'away\',this.value)"></div><div class="score-sep">@</div><div><label class="field-label">'+esc(hl)+'</label><input type="number" min="0" value="'+(sv.home??'')+'" placeholder="0" onchange="wScore(\''+esc(game)+'\',\'home\',this.value)"></div></div></div>'+picksHtml+'</div>';
     }).join('');
