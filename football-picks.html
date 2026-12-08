@@ -387,6 +387,7 @@ let state = {
 let db = null;
 let useFirebase = false;
 let myPlayerIndex = -1;
+let weekAutoSet = false;
 let currentTab = 'setup';
 let pendingGrades = [];
 let fbReady = false;
@@ -446,6 +447,11 @@ function listenFirebase() {
 
   db.ref('picks').on('value', snap => {
     state.weeks = parseFbPicks(snap.val());
+    if (!weekAutoSet) {
+      weekAutoSet = true;
+      const nums = Object.keys(state.weeks).map(Number).filter(n => n > 0);
+      if (nums.length) state.currentWeek = Math.max(...nums);
+    }
     if (currentTab === 'picks') renderPicks();
     if (currentTab === 'leaderboard') renderLeaderboard();
   });
